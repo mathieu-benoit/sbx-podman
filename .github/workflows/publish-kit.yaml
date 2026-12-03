@@ -14,13 +14,13 @@ name: publish-kit
 on:
   pull_request:
     paths:
-      - "shell-podman/**"
+      - "kit/**"
       - ".github/workflows/publish-kit.yaml"
   push:
     branches:
       - main
     paths:
-      - "shell-podman/**"
+      - "kit/**"
       - ".github/workflows/publish-kit.yaml"
   workflow_dispatch:
 
@@ -34,8 +34,8 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   NAME: shell-podman
-  DESCRIPTOR: shell-podman/shell-podman.yaml
-  CONTEXT: shell-podman
+  DESCRIPTOR: kit/shell-podman.yaml
+  CONTEXT: kit
 
 jobs:
   build:

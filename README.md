@@ -16,7 +16,7 @@ Bash / sh:
 ```sh
 docker buildx inspect kit-builder >/dev/null 2>&1 \
   || docker buildx create --name kit-builder --driver docker-container --bootstrap
-BUILDX_BUILDER=kit-builder sbx run --name shell-podman ./shell-podman .
+BUILDX_BUILDER=kit-builder sbx run --name shell-podman ./kit .
 ```
 
 PowerShell:
@@ -27,7 +27,7 @@ if ($LASTEXITCODE -ne 0) {
   docker buildx create --name kit-builder --driver docker-container --bootstrap
 }
 $env:BUILDX_BUILDER = "kit-builder"
-sbx run --name shell-podman ./shell-podman .
+sbx run --name shell-podman ./kit .
 ```
 
 The builder only needs creating once. If you see
