@@ -14,9 +14,59 @@ and it declares neither `dockerd@1` nor `privileged@1`.
 
 ## Use the published kit
 
+The kit is published, for `linux/amd64` and `linux/arm64`, as
+`ghcr.io/mathieu-benoit/sbx-podman:latest`. Run it from the project directory
+you want to mount in the sandbox (the same command in sh and PowerShell):
+
 ```sh
-sbx run ghcr.io/mathieu-benoit/sbx-podman:latest
+sbx run --name podman ghcr.io/mathieu-benoit/sbx-podman:latest .
 ```
+
+`sbx` only runs kits from allowed sources (`kit.allowedSources`). If it refuses
+`ghcr.io/mathieu-benoit/`, it prints the `sbx settings set kit.allowedSources`
+command that adds the publisher; run that, keeping your existing entries.
+
+Inside the sandbox, Podman is ready to use as the `agent` user:
+
+```sh
+podman run --rm hello-world
+```
+
+## Add a coding agent
+
+Layer an agent mixin onto the kit with `--kit`. The agent runs in the same
+sandbox as Podman, so it can build and run containers without a Docker engine.
+These are the prebuilt mixins from the `sbx` organization on Docker Hub
+(`docker.io/sbx/...`, so `kit.allowedSources` must include `docker.io/`); the
+commands are the same in sh and PowerShell.
+
+Claude Code:
+
+```sh
+sbx run --name podman-claude ghcr.io/mathieu-benoit/sbx-podman:latest \
+  --kit sbx/claude-mixin:latest .
+```
+
+GitHub Copilot CLI:
+
+```sh
+sbx run --name podman-copilot ghcr.io/mathieu-benoit/sbx-podman:latest \
+  --kit sbx/copilot-mixin:latest .
+```
+
+Both at once:
+
+```sh
+sbx run --name podman-agents ghcr.io/mathieu-benoit/sbx-podman:latest \
+  --kit sbx/claude-mixin:latest --kit sbx/copilot-mixin:latest .
+```
+
+(In PowerShell, put the command on one line, or end each line with a backtick
+instead of `\`.) The mixins don't replace the shell: the sandbox opens in
+`bash`, where you run `claude` or `copilot`, and `podman` is next to them.
+Each mixin carries its own network policy and credential declarations. Pin a
+release instead of `:latest` with a tag such as `sbx/claude-mixin:2.1.334` or
+`sbx/copilot-mixin:1.0.119`.
 
 ## Build and run from source
 
@@ -62,6 +112,7 @@ docker run --rm alpine echo hi      # podman-docker shim
 | `containers.conf`: `cgroupfs`, `events_logger=file` | No systemd inside the sandbox |
 | `registries.conf.d`: `docker.io` | Short names (`alpine`) resolve as they do under Docker |
 | `podman-docker`, `podman-compose` | `docker` and compose-style commands keep working |
+| `providesFrom` in the descriptor | Agent mixins state what they need of a base (the Copilot mixin requires `coreutils`, `jq`, `flock`, `sed`, `glibc`, `libgcc` and `libstdcxx`); the kit states those names, at the versions Debian installed, so mixins can resolve against it |
 | `/dev/net/tun` at shell start | Needed by `pasta`. The kernel has TUN built in, but `/dev` is rebuilt at every boot without the node |
 
 ## Differences from Docker

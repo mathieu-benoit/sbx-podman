@@ -11,8 +11,26 @@ sourceUrl: https://github.com/docker/sandbox-kit-spec
 kind: workload
 version: "1.0.0"
 
-# No provides. Package inventory (including deb/podman) is read from the
-# image's dpkg database at publish (§9.6).
+# No authored provides. Package inventory (including deb/podman) is read from
+# the image's dpkg database at publish (§9.6).
+#
+# Agent mixins state what they need of their base (the Copilot mixin requires
+# coreutils, jq, flock, sed, glibc, libgcc and libstdcxx), and a mixin cannot
+# resolve against the distribution-specific deb/<package> names above. So the
+# tools they ask for are also stated under distribution-independent names;
+# publishing states each at the version of the package that owns the file
+# (§9.7). Every path must exist, with one owning package, on both published
+# platforms. The two libraries live under per-architecture directories, so
+# they are named by an architecture-independent file of the same package.
+providesFrom:
+  coreutils: /usr/bin/ls
+  jq: /usr/bin/jq
+  flock: /usr/bin/flock
+  sed: /usr/bin/sed
+  glibc: /usr/bin/ldd # libc-bin, versioned with glibc
+  libgcc: /usr/share/lintian/overrides/libgcc-s1
+  libstdcxx: /usr/share/gcc/python/libstdcxx/__init__.py
+  podman: /usr/bin/podman
 
 capabilities:
   - type: com.docker.sandbox/sbx@1
