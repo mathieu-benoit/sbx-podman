@@ -32,7 +32,7 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   NAME: sbx-podman
-  DESCRIPTOR: kit/shell-podman.yaml
+  DESCRIPTOR: kit/sbx-podman.yaml
   CONTEXT: kit
 
 jobs:

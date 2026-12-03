@@ -1,7 +1,10 @@
-# Shell with Podman
+# Podman in a Docker Sandbox
 
-The [`shell`](https://github.com/docker/sandbox-kit-spec/tree/main/examples/shell)
-example with rootless Podman instead of a Docker engine.
+A [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) kit that gives the
+sandbox rootless Podman for building and running containers, with no Docker
+engine and no daemon. It is the Podman counterpart of the
+[`shell`](https://github.com/docker/sandbox-kit-spec/tree/main/examples/shell)
+example in the sandbox kit spec, which ships Docker Engine.
 
 It builds on `dhi.io/sbx-templates:shell` rather than `shell-docker`. Both carry
 the same tooling (bash, git, gh, jq, make, gcc, Python, Node); `shell-docker`
@@ -9,14 +12,20 @@ adds Docker Engine and the `com.docker.sandboxes.start-docker` label that makes
 the runtime start `dockerd`. This kit uses the plain tag, so no daemon starts,
 and it declares neither `dockerd@1` nor `privileged@1`.
 
-## Run
+## Use the published kit
+
+```sh
+sbx run ghcr.io/mathieu-benoit/sbx-podman:latest
+```
+
+## Build and run from source
 
 Bash / sh:
 
 ```sh
 docker buildx inspect kit-builder >/dev/null 2>&1 \
   || docker buildx create --name kit-builder --driver docker-container --bootstrap
-BUILDX_BUILDER=kit-builder sbx run --name shell-podman ./kit .
+BUILDX_BUILDER=kit-builder sbx run --name sbx-podman ./kit .
 ```
 
 PowerShell:
@@ -27,13 +36,13 @@ if ($LASTEXITCODE -ne 0) {
   docker buildx create --name kit-builder --driver docker-container --bootstrap
 }
 $env:BUILDX_BUILDER = "kit-builder"
-sbx run --name shell-podman ./kit .
+sbx run --name sbx-podman ./kit .
 ```
 
 The builder only needs creating once. If you see
 `existing instance for "kit-builder" but no append mode`, it already exists:
 skip the create step. To stop or remove the sandbox, run
-`sbx stop shell-podman` or `sbx rm shell-podman` (same in both shells).
+`sbx stop sbx-podman` or `sbx rm sbx-podman` (same in both shells).
 
 Inside the sandbox, as `agent`:
 
