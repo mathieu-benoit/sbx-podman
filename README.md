@@ -29,7 +29,7 @@ command that adds the publisher; run that, keeping your existing entries.
 Inside the sandbox, Podman is ready to use as the `agent` user:
 
 ```sh
-podman run --rm hello-world
+podman run --rm docker.io/library/hello-world
 ```
 
 ## Add a coding agent
@@ -97,9 +97,8 @@ skip the create step. To stop or remove the sandbox, run
 Inside the sandbox, as `agent`:
 
 ```sh
-podman run --rm hello-world
+podman run --rm docker.io/library/hello-world
 printf 'FROM alpine\nRUN echo built-in-sandbox\n' | podman build -t smoke -
-docker run --rm alpine echo hi      # podman-docker shim
 ```
 
 ## What the recipe adds
@@ -111,7 +110,7 @@ docker run --rm alpine echo hi      # podman-docker shim
 | `netavark`, `aardvark-dns`, `passt`, `fuse-overlayfs` | Rootless networking and storage |
 | `containers.conf`: `cgroupfs`, `events_logger=file` | No systemd inside the sandbox |
 | `registries.conf.d`: `docker.io` | Short names (`alpine`) resolve as they do under Docker |
-| `podman-docker`, `podman-compose` | `docker` and compose-style commands keep working |
+| `podman-compose` | Compose-style workflows through `podman compose` |
 | `providesFrom` in the descriptor | Agent mixins state what they need of a base (the Copilot mixin requires `coreutils`, `jq`, `flock`, `sed`, `glibc`, `libgcc` and `libstdcxx`); the kit states those names, at the versions Debian installed, so mixins can resolve against it |
 | `/dev/net/tun` at shell start | Needed by `pasta`. The kernel has TUN built in, but `/dev` is rebuilt at every boot without the node |
 
@@ -119,6 +118,10 @@ docker run --rm alpine echo hi      # podman-docker shim
 
 - Daemonless: no `/var/run/docker.sock` daemon. Tools that talk to the Docker
   API need `podman system service` and `DOCKER_HOST`.
+- There is no `docker` command. Use `podman`, which takes the same subcommands
+  (`podman build`, `podman run`, `podman ps`). If a script needs `docker`,
+  `sudo apt install podman-docker` adds a `docker` wrapper for `podman`
+  (`sudo touch /etc/containers/nodocker` silences its notice).
 - Container images and storage live in the `agent` home and are not covered by
   `dockerd@1` persistence; they survive stop/start but not `sbx rm`.
 - Run containers as `agent`, not root. Rootless containers cannot bind ports
@@ -127,3 +130,6 @@ docker run --rm alpine echo hi      # podman-docker shim
   for ordinary runs.
 - The egress allow list covers Docker Hub only. Add `quay.io`, `ghcr.io`, etc.
   to `network-policy@1` to pull from other registries.
+- Podman resolves some short names through its own alias table, not Docker
+  Hub: `podman run hello-world` pulls `quay.io/podman/hello`, which the policy
+  blocks. Use `docker.io/library/hello-world`, or allow `quay.io`.

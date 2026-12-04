@@ -15,19 +15,15 @@ USER root
 #               rootless networking (pasta) and container DNS
 # fuse-overlayfs  overlay storage fallback if native rootless overlay is
 #               unavailable on the sandbox's filesystem
-# podman-docker `docker` -> podman shim, so agents and scripts that call
-#               `docker` keep working
-# podman-compose  `podman compose` / `docker compose`-style workflows
+# podman-compose  `podman compose`-style workflows
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       podman uidmap crun netavark aardvark-dns passt fuse-overlayfs \
-      podman-docker podman-compose \
+      podman-compose \
  && rm -rf /var/lib/apt/lists/* \
  # Rootless user namespaces need a subordinate id range for `agent`.
  && echo 'agent:100000:65536' > /etc/subuid \
- && echo 'agent:100000:65536' > /etc/subgid \
- # podman-docker prints a "emulate docker" notice unless this exists.
- && touch /etc/containers/nodocker
+ && echo 'agent:100000:65536' > /etc/subgid
 
 # No systemd inside the sandbox: use cgroupfs and file-based events instead
 # of looking for a systemd user session. Short image names (`alpine`,
