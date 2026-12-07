@@ -6,7 +6,7 @@ description: >-
   run containers with `podman` — no daemon is started. On the Docker-free
   shell template, with bash, git, apt, curl, gh, jq, make, gcc, Python and
   Node.
-sourceUrl: https://github.com/docker/sandbox-kit-spec
+sourceUrl: https://github.com/mathieu-benoit/sbx-podman
 
 kind: workload
 version: "1.0.0"
