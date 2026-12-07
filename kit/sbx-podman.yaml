@@ -45,6 +45,12 @@ capabilities:
           # Apt sources on the shell template (Debian trixie / DHI).
           - deb.debian.org
           - dhi.io
+          # Quay.io, Podman's own registry: `podman run hello-world` resolves
+          # to quay.io/podman/hello through Podman's short-name aliases.
+          # The registry answers on quay.io and serves image layers from
+          # cdn01.quay.io.
+          - quay.io
+          - cdn01.quay.io
           # Docker Hub: authentication, manifests and image layers.
           - auth.docker.io
           - registry-1.docker.io

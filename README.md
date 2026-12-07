@@ -29,7 +29,7 @@ command that adds the publisher; run that, keeping your existing entries.
 Inside the sandbox, Podman is ready to use as the `agent` user:
 
 ```sh
-podman run --rm docker.io/library/hello-world
+podman run --rm hello-world
 ```
 
 ## Add a coding agent
@@ -97,7 +97,7 @@ skip the create step. To stop or remove the sandbox, run
 Inside the sandbox, as `agent`:
 
 ```sh
-podman run --rm docker.io/library/hello-world
+podman run --rm hello-world
 printf 'FROM alpine\nRUN echo built-in-sandbox\n' | podman build -t smoke -
 ```
 
@@ -128,8 +128,10 @@ printf 'FROM alpine\nRUN echo built-in-sandbox\n' | podman build -t smoke -
   below 1024 unless `net.ipv4.ip_unprivileged_port_start` is lowered with sudo.
 - Podman prints `"/" is not a shared mount` on each command. It is harmless
   for ordinary runs.
-- The egress allow list covers Docker Hub only. Add `quay.io`, `ghcr.io`, etc.
-  to `network-policy@1` to pull from other registries.
+- The egress allow list covers Docker Hub and Quay.io (exactly `quay.io` and
+  its layer host `cdn01.quay.io`, no wildcard). If a Quay.io pull fails with
+  "Approval required for cdnNN.quay.io", add that host. Add `ghcr.io`, etc. to
+  `network-policy@1` to pull from other registries.
 - Podman resolves some short names through its own alias table, not Docker
-  Hub: `podman run hello-world` pulls `quay.io/podman/hello`, which the policy
-  blocks. Use `docker.io/library/hello-world`, or allow `quay.io`.
+  Hub: `podman run hello-world` pulls `quay.io/podman/hello`, which is why
+  Quay.io is allowed. Other short names, like `alpine`, resolve to Docker Hub.
