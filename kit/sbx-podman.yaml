@@ -42,21 +42,21 @@ capabilities:
     config:
       runtime:
         allow:
-          # Apt sources on the shell template (Debian trixie / DHI).
-          - deb.debian.org
-          - dhi.io
+          # Apt sources on the shell template (Debian trixie / DHI), both
+          # plain http.
+          - deb.debian.org:80
+          - dhi.io:80
           # Quay.io, Podman's own registry: `podman run hello-world` resolves
           # to quay.io/podman/hello through Podman's short-name aliases.
           # The registry answers on quay.io and serves image layers from
           # cdn01.quay.io.
-          - quay.io
-          - cdn01.quay.io
+          - quay.io:443
+          - cdn01.quay.io:443
           # Docker Hub: authentication, manifests and image layers.
-          - auth.docker.io
-          - registry-1.docker.io
-          - production.cloudflare.docker.com
-          - production.cloudfront.docker.com
-          - docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com
+          - auth.docker.io:443
+          - registry-1.docker.io:443
+          - production.cloudflare.docker.com:443
+          - production.cloudfront.docker.com:443
 
   - type: com.docker.sandbox/agent-context@1
     optional: true
