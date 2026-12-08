@@ -1,3 +1,4 @@
+# syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
 displayName: Podman Desktop
@@ -6,6 +7,7 @@ description: >-
   sandbox's rootless Podman. Layer it onto the Podman kit and create the
   sandbox with --display.
 sourceUrl: https://github.com/mathieu-benoit/sbx-podman
+version: "1.0.0"
 
 # Stated by the Podman kit (providesFrom: podman). A base without Podman is
 # refused instead of opening a window with no engine behind it.

@@ -12,7 +12,8 @@ sandbox, because both use the same engine as the same `agent` user.
 
 It is the Podman counterpart of the
 [`vscode`](https://github.com/djs55/sbx-kits-contrib/tree/feat/vscode-mixin/vscode)
-mixin, and layers onto the [Podman kit](../README.md) in this repository.
+mixin, and layers onto the [Podman kit](../sbx-podman) in this repository (see
+the [main README](../../README.md)).
 
 This Podman Desktop only manages the Podman inside the sandbox. It is not your
 host's Podman Desktop.
@@ -34,11 +35,22 @@ $ sbx settings set feature.sandbox-display true
 
 ## Usage
 
+The kit is published, for `linux/amd64` and `linux/arm64`, as
+`ghcr.io/mathieu-benoit/sbx-podman-desktop:latest`:
+
+```console
+$ sbx run --name podman-desktop ghcr.io/mathieu-benoit/sbx-podman:latest \
+    --kit ghcr.io/mathieu-benoit/sbx-podman-desktop:latest --display .
+```
+
+`sbx` only runs kits from allowed sources (`kit.allowedSources`); both images
+come from `ghcr.io/mathieu-benoit/`.
+
 From a checkout of this repository:
 
 ```console
 $ sbx run --name podman-desktop ghcr.io/mathieu-benoit/sbx-podman:latest \
-    --kit ./podman-desktop --display .
+    --kit ./kits/podman-desktop --display .
 ```
 
 To load it directly from Git, replace `<commit-sha>` with the full 40-character
@@ -46,14 +58,14 @@ SHA of a commit containing this kit:
 
 ```console
 $ sbx run --name podman-desktop ghcr.io/mathieu-benoit/sbx-podman:latest \
-    --kit "git+https://github.com/mathieu-benoit/sbx-podman.git#ref=<commit-sha>&dir=podman-desktop" \
+    --kit "git+https://github.com/mathieu-benoit/sbx-podman.git#ref=<commit-sha>&dir=kits/podman-desktop" \
     --display .
 ```
 
 The Podman Desktop window appears on your host desktop. The sandbox's `bash`
 session runs concurrently, so `podman ps` in the terminal and the Containers
 page in the window show the same thing. You can add an agent mixin with another
-`--kit`, as in the [main README](../README.md#add-a-coding-agent).
+`--kit`, as in the [main README](../../README.md#add-a-coding-agent).
 
 ## First install
 
@@ -66,7 +78,7 @@ the sandbox runs. At runtime the kit allows only `registry.podman-desktop.io`,
 Podman Desktop's extension catalog.
 
 To bump the version, edit `PD_VERSION` and the two `PD_SHA256` values in
-`spec.yaml` together (and `provides`). GitHub shows each asset's sha256 digest
+`podman-desktop.yaml` together (and `provides`). GitHub shows each asset's sha256 digest
 on the release page.
 
 ## How it works
@@ -91,9 +103,12 @@ on the release page.
 
 The window opens on a Windows 11 host with `sbx` v0.55.0 and `--display`, after
 the feature flag above is set. The descriptor passes
-`sbx kit validate ./podman-desktop`. Not checked on macOS or Linux hosts, and
-these are still unverified:
+`sbx kit validate ./kits/podman-desktop`, and builds with the kit frontend for
+`linux/amd64` and `linux/arm64`. Not checked on macOS or Linux hosts, and these
+are still unverified:
 
+- Pulling the published image and loading it with `--kit ghcr.io/...`, and
+  loading the kit from a `git+https` reference.
 - Podman Desktop detecting the engine through the socket alone, without a
   systemd user session.
 - The Electron library list on Debian trixie, and the tarball layout (the

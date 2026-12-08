@@ -1,24 +1,29 @@
 name: publish-kit
 
-# Builds the Docker Sandboxes kit and publishes it to
-# ghcr.io/<owner>/sbx-podman:latest, then validates it with kit-tck.
+# Builds the Docker Sandboxes kits under kits/ and publishes each to
+# ghcr.io/<owner>/<kit>:latest, then validates it with kit-tck.
+#
+#   kit                          image
+#   kits/sbx-podman              ghcr.io/<owner>/sbx-podman
+#   kits/podman-desktop          ghcr.io/<owner>/sbx-podman-desktop
 #
 #   pull request                nothing pushed: built to a local OCI layout, checked with kit-tck
 #   push to main / manual run   published as :latest only (no version or sha tags)
 #   manual run elsewhere        build only
 #
-# Run the published kit with:  sbx run ghcr.io/<owner>/sbx-podman:latest
+# Run the published kits with:
+#   sbx run ghcr.io/<owner>/sbx-podman:latest --kit ghcr.io/<owner>/sbx-podman-desktop:latest --display .
 
 on:
   pull_request:
     paths:
-      - "kit/**"
+      - "kits/**"
       - ".github/workflows/publish-kit.yaml"
   push:
     branches:
       - main
     paths:
-      - "kit/**"
+      - "kits/**"
       - ".github/workflows/publish-kit.yaml"
   workflow_dispatch:
 
@@ -31,16 +36,24 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  NAME: sbx-podman
-  DESCRIPTOR: kit/sbx-podman.yaml
-  CONTEXT: kit
 
 jobs:
   build:
+    name: build (${{ matrix.name }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write # push to ghcr.io/<owner>/sbx-podman
+      packages: write # push to ghcr.io/<owner>/<name>
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: sbx-podman
+            descriptor: kits/sbx-podman/sbx-podman.yaml
+            context: kits/sbx-podman
+          - name: sbx-podman-desktop
+            descriptor: kits/podman-desktop/podman-desktop.yaml
+            context: kits/podman-desktop
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,6 +66,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          NAME: ${{ matrix.name }}
         run: |
           set -euo pipefail
 
@@ -69,7 +83,7 @@ jobs:
             echo "tag=$tag"
           } >> "$GITHUB_OUTPUT"
 
-      # arm64 is built under emulation: the kit is published for amd64 and arm64.
+      # arm64 is built under emulation: the kits are published for amd64 and arm64.
       - uses: docker/setup-qemu-action@v4
         with:
           platforms: arm64
@@ -91,8 +105,8 @@ jobs:
       - name: Build${{ steps.meta.outputs.publish == 'true' && ' and push' || '' }}
         uses: docker/build-push-action@v7
         with:
-          context: ${{ env.CONTEXT }}
-          file: ${{ env.DESCRIPTOR }}
+          context: ${{ matrix.context }}
+          file: ${{ matrix.descriptor }}
           platforms: linux/amd64,linux/arm64
           provenance: mode=min
           sbom: false
