@@ -13,12 +13,17 @@ USER root
 # crun          OCI runtime (lighter than runc; podman's Debian default)
 # netavark, aardvark-dns, passt
 #               rootless networking (pasta) and container DNS
+# nftables      the `nft` binary netavark runs to set up a bridge network
+#               (`--network bridge`, `podman network create`, compose
+#               projects, Podman Desktop). The default rootless network is
+#               pasta and does not need it; without nft a bridge network fails
+#               with "netavark: nftables error: unable to execute nft".
 # fuse-overlayfs  overlay storage fallback if native rootless overlay is
 #               unavailable on the sandbox's filesystem
 # podman-compose  `podman compose`-style workflows
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      podman uidmap crun netavark aardvark-dns passt fuse-overlayfs \
+      podman uidmap crun netavark aardvark-dns passt nftables fuse-overlayfs \
       podman-compose \
  && rm -rf /var/lib/apt/lists/* \
  # Rootless user namespaces need a subordinate id range for `agent`.

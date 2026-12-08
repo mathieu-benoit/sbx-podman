@@ -108,6 +108,7 @@ printf 'FROM alpine\nRUN echo built-in-sandbox\n' | podman build -t smoke -
 | `podman`, `crun`, `uidmap` | Engine, OCI runtime, rootless user namespaces |
 | `/etc/subuid`, `/etc/subgid` | The template has no subordinate id range for `agent` |
 | `netavark`, `aardvark-dns`, `passt`, `fuse-overlayfs` | Rootless networking and storage |
+| `nftables` | The `nft` binary netavark needs for bridge networks (`--network bridge`, `podman network create`, `podman compose`). Containers on the default network (pasta) do not need it |
 | `containers.conf`: `cgroupfs`, `events_logger=file` | No systemd inside the sandbox |
 | `registries.conf.d`: `docker.io` | Short names (`alpine`) resolve as they do under Docker |
 | `podman-compose` | Compose-style workflows through `podman compose` |
