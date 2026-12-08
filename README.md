@@ -68,6 +68,18 @@ Each mixin carries its own network policy and credential declarations. Pin a
 release instead of `:latest` with a tag such as `sbx/claude-mixin:2.1.334` or
 `sbx/copilot-mixin:1.0.119`.
 
+## Add a Podman Desktop window (experimental)
+
+The [`podman-desktop`](podman-desktop/README.md) mixin installs Podman Desktop
+in the sandbox and opens it on your host desktop, connected to the sandbox's
+Podman. It needs the experimental `--display` option of `sbx`; see its README
+for the prerequisites and its current status.
+
+```sh
+sbx run --name podman-desktop ghcr.io/mathieu-benoit/sbx-podman:latest \
+  --kit ./podman-desktop --display .
+```
+
 ## Build and run from source
 
 Bash / sh:
