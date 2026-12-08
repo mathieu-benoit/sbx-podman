@@ -90,12 +90,15 @@ capabilities:
                 esac
 
                 # Podman Desktop is an Electron app: it needs GTK, NSS and
-                # friends on the base, plus a session bus. Keep apt lists on
-                # disk; /dev/shm is too small for the package indexes.
+                # friends on the base, plus a session bus. It also runs
+                # containers on Podman's bridge network, which netavark sets up
+                # with nft; without it `podman run` fails with "unable to
+                # execute nft". Keep apt lists on disk; /dev/shm is too small
+                # for the package indexes.
                 APT_OPTS="-o DPkg::Lock::Timeout=600"
                 apt-get $APT_OPTS update
                 apt-get $APT_OPTS install -yy --no-install-recommends \
-                    ca-certificates curl dbus-x11 fonts-dejavu-core xdg-utils \
+                    ca-certificates curl dbus-x11 fonts-dejavu-core nftables xdg-utils \
                     libasound2t64 libatk-bridge2.0-0t64 libcups2t64 libgbm1 \
                     libgtk-3-0t64 libnspr4 libnss3 libxkbcommon0 libxss1 libxtst6
 
