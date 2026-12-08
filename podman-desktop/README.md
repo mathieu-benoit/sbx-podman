@@ -1,8 +1,8 @@
 # podman-desktop
 
-> **Experimental, and not yet tested in a sandbox.** This kit depends on
-> `--display`, an experimental sbx feature gated behind a feature flag. See
-> [Prerequisites](#prerequisites) and [Status](#status).
+> **Experimental.** This kit depends on `--display`, an experimental sbx
+> feature gated behind a feature flag. See [Prerequisites](#prerequisites) and
+> [Status](#status).
 
 A mixin that installs [Podman Desktop](https://podman-desktop.io/) and opens it
 as a native window on the host desktop, connected to the sandbox's rootless
@@ -60,10 +60,10 @@ page in the window show the same thing. You can add an agent mixin with another
 On the first `sbx run`/`sbx create` with this kit, the Electron libraries are
 installed from the Debian mirrors and Podman Desktop is downloaded from its
 GitHub release (about 160 MB) and checked against a pinned sha256. Subsequent
-starts reuse it. The install phase is the only time the kit needs the network:
-the allowed hosts are `deb.debian.org`, `dhi.io`, `github.com` and
-`release-assets.githubusercontent.com`, and they are closed before the sandbox
-runs.
+starts reuse it. The install phase needs `deb.debian.org`, `dhi.io`,
+`github.com` and `release-assets.githubusercontent.com`; they are closed before
+the sandbox runs. At runtime the kit allows only `registry.podman-desktop.io`,
+Podman Desktop's extension catalog.
 
 To bump the version, edit `PD_VERSION` and the two `PD_SHA256` values in
 `spec.yaml` together (and `provides`). GitHub shows each asset's sha256 digest
@@ -80,16 +80,19 @@ on the release page.
   socket-activate it, so the launcher runs `podman system service --time=0`
   first, as the `agent` user. A startup hook creates `/run/user/1000` for it at
   every boot.
-- **Egress.** Podman Desktop's update check, extension catalog and telemetry
-  are refused by the sandbox's deny-by-default policy, so expect some errors
-  about them in its logs. Registries are governed by the Podman kit's allow
-  list.
+- **Egress.** Podman Desktop's update check (`api.github.com`), telemetry
+  (`api.segment.io`), website (`podman-desktop.io`) and Chromium's component
+  updater (`redirector.gvt1.com`) are refused by the sandbox's deny-by-default
+  policy, so expect some errors about them in its logs. `sbx policy log
+  <sandbox>` lists them. Registries for images are governed by the Podman kit's
+  allow list.
 
 ## Status
 
-Written from the Podman Desktop and sandbox kit documentation. The descriptor
-passes `sbx kit validate ./podman-desktop`, but the kit has **not been run** in
-a sandbox. In particular, these are unverified:
+The window opens on a Windows 11 host with `sbx` v0.55.0 and `--display`, after
+the feature flag above is set. The descriptor passes
+`sbx kit validate ./podman-desktop`. Not checked on macOS or Linux hosts, and
+these are still unverified:
 
 - Podman Desktop detecting the engine through the socket alone, without a
   systemd user session.

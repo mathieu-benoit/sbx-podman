@@ -19,12 +19,15 @@ capabilities:
   - type: com.docker.sandbox/display@1
     optional: true
 
-  # Install phase only: the apt libraries and the release tarball. The base
-  # already allows its own Debian mirrors at runtime, and Podman Desktop needs
-  # no egress of its own once installed. Its update check, extension catalog
-  # and telemetry are refused by design.
+  # Install: the apt libraries and the release tarball. Runtime: only
+  # Podman Desktop's extension catalog. Its update check (api.github.com),
+  # telemetry (api.segment.io), website (podman-desktop.io) and Chromium's
+  # component updater (redirector.gvt1.com) are refused by design.
   - type: com.docker.sandbox/network-policy@1
     config:
+      runtime:
+        allow:
+          - registry.podman-desktop.io:443
       install:
         allow:
           # Apt sources on the shell template (Debian trixie / DHI), both
@@ -94,7 +97,7 @@ capabilities:
                 apt-get $APT_OPTS install -yy --no-install-recommends \
                     ca-certificates curl dbus-x11 fonts-dejavu-core xdg-utils \
                     libasound2t64 libatk-bridge2.0-0t64 libcups2t64 libgbm1 \
-                    libgtk-3-0t64 libnss3 libxkbcommon0 libxss1 libxtst6
+                    libgtk-3-0t64 libnspr4 libnss3 libxkbcommon0 libxss1 libxtst6
 
                 tmp=$(mktemp -d)
                 curl -fsSL -o "$tmp/podman-desktop.tar.gz" \
@@ -120,9 +123,23 @@ capabilities:
           mode: "0755"
           content: |
             #!/bin/sh
-            if [ ! -S /run/display/wayland-0 ]; then
-              echo "podman-desktop: display socket not found at /run/display/wayland-0" >&2
-              echo "This sandbox was not created with --display." >&2
+            export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+            # The display socket granted by --display is /run/display/wayland-0.
+            # $XDG_RUNTIME_DIR/wayland-0 is tried only after it, because the
+            # sandbox's clipboard-bridge also listens there, and it serves the
+            # clipboard protocol only: a window cannot be drawn on it.
+            WL_SOCK=
+            for c in /run/display/wayland-0 "$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-wayland-0}" "${WAYLAND_DISPLAY:-}"; do
+              if [ -n "$c" ] && [ -S "$c" ]; then
+                WL_SOCK=$c
+                break
+              fi
+            done
+            if [ -z "$WL_SOCK" ]; then
+              echo "podman-desktop: no Wayland display socket found" >&2
+              echo "(looked in $XDG_RUNTIME_DIR and /run/display)." >&2
+              echo "This sandbox was probably not created with --display." >&2
               echo "" >&2
               echo "To fix, enable the experimental display feature and recreate:" >&2
               echo "  sbx settings set platform.allowExperimentalFeatures true" >&2
@@ -130,12 +147,11 @@ capabilities:
               echo "  sbx run <podman-kit> --kit <this-kit> --display <workspace>" >&2
               exit 1
             fi
-            export WAYLAND_DISPLAY=/run/display/wayland-0
+            export WAYLAND_DISPLAY="$WL_SOCK"
 
             # Podman Desktop finds the engine at $XDG_RUNTIME_DIR/podman/podman.sock.
             # There is no systemd here to socket-activate it, so serve it from
             # this script. The directory is created by the startup hook below.
-            export XDG_RUNTIME_DIR="/run/user/$(id -u)"
             if [ ! -w "$XDG_RUNTIME_DIR" ]; then
               echo "podman-desktop: $XDG_RUNTIME_DIR is missing or not writable" >&2
               exit 1
