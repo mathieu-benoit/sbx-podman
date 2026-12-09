@@ -68,6 +68,30 @@ Each mixin carries its own network policy and credential declarations. Pin a
 release instead of `:latest` with a tag such as `sbx/claude-mixin:2.1.334` or
 `sbx/copilot-mixin:1.0.119`.
 
+## Add a Podman Desktop window (experimental)
+
+The [`podman-desktop`](kits/podman-desktop/README.md) mixin installs Podman
+Desktop in the sandbox and opens it on your host desktop, connected to the
+sandbox's Podman. It is published, for `linux/amd64` and `linux/arm64`, as
+`ghcr.io/mathieu-benoit/sbx-podman-desktop:latest`. It needs the experimental
+`--display` option of `sbx`; see its README for the prerequisites and its
+current status.
+
+```sh
+sbx run --name podman-desktop ghcr.io/mathieu-benoit/sbx-podman:latest \
+  --kit ghcr.io/mathieu-benoit/sbx-podman-desktop:latest --display .
+```
+
+## Repository layout
+
+| Kit | Kind | Published as |
+| --- | --- | --- |
+| [`kits/sbx-podman`](kits/sbx-podman) | Workload: rootless Podman on the Docker-free shell template | `ghcr.io/mathieu-benoit/sbx-podman` |
+| [`kits/podman-desktop`](kits/podman-desktop) | Mixin: Podman Desktop window on the host | `ghcr.io/mathieu-benoit/sbx-podman-desktop` |
+
+The `publish-kit` workflow builds both on every pull request that touches
+`kits/`, and publishes `:latest` for each when the change reaches `main`.
+
 ## Build and run from source
 
 Bash / sh:
@@ -75,7 +99,7 @@ Bash / sh:
 ```sh
 docker buildx inspect kit-builder >/dev/null 2>&1 \
   || docker buildx create --name kit-builder --driver docker-container --bootstrap
-BUILDX_BUILDER=kit-builder sbx run --name sbx-podman ./kit .
+BUILDX_BUILDER=kit-builder sbx run --name sbx-podman ./kits/sbx-podman .
 ```
 
 PowerShell:
@@ -86,7 +110,7 @@ if ($LASTEXITCODE -ne 0) {
   docker buildx create --name kit-builder --driver docker-container --bootstrap
 }
 $env:BUILDX_BUILDER = "kit-builder"
-sbx run --name sbx-podman ./kit .
+sbx run --name sbx-podman ./kits/sbx-podman .
 ```
 
 The builder only needs creating once. If you see
