@@ -67,19 +67,22 @@ session runs concurrently, so `podman ps` in the terminal and the Containers
 page in the window show the same thing. You can add an agent mixin with another
 `--kit`, as in the [main README](../../README.md#add-a-coding-agent).
 
-## First install
+## What is in the image
 
-On the first `sbx run`/`sbx create` with this kit, the Electron libraries are
-installed from the Debian mirrors and Podman Desktop is downloaded from its
-GitHub release (about 160 MB) and checked against a pinned sha256. Subsequent
-starts reuse it. The install phase needs `deb.debian.org`, `dhi.io`,
-`github.com` and `release-assets.githubusercontent.com`; they are closed before
-the sandbox runs. At runtime the kit allows only `registry.podman-desktop.io`,
-Podman Desktop's extension catalog.
+Podman Desktop and the Electron libraries it needs are installed when the kit
+image is built, not when a sandbox is created. [`podman-desktop.dockerfile`](podman-desktop.dockerfile)
+runs the install on the Podman kit's own base (`dhi.io/sbx-templates:shell`),
+downloads the release tarball (about 160 MB) and checks it against a pinned
+sha256, then ships only the files the new packages own plus `/opt/podman-desktop`
+and the launcher, `/usr/local/bin/podman-desktop`
+([`files/usr/local/bin/podman-desktop`](files/usr/local/bin/podman-desktop)). A
+new sandbox therefore starts with nothing to download or install, and the kit
+needs no install-phase network access. At runtime it allows only
+`registry.podman-desktop.io`, Podman Desktop's extension catalog.
 
-To bump the version, edit `PD_VERSION` and the two `PD_SHA256` values in
-`podman-desktop.yaml` together (and `provides`). GitHub shows each asset's sha256 digest
-on the release page.
+To bump the version, edit `PD_VERSION` and the two `PD_SHA256_*` values in
+`podman-desktop.dockerfile` together (and `provides` in `podman-desktop.yaml`).
+GitHub shows each asset's sha256 digest on the release page.
 
 ## How it works
 
@@ -91,7 +94,7 @@ on the release page.
   `$XDG_RUNTIME_DIR/podman/podman.sock`. There is no systemd in the sandbox to
   socket-activate it, so the launcher runs `podman system service --time=0`
   first, as the `agent` user. A startup hook creates `/run/user/1000` for it at
-  every boot.
+  every boot, and a second one starts the launcher.
 - **Egress.** Podman Desktop's update check (`api.github.com`), telemetry
   (`api.segment.io`), website (`podman-desktop.io`) and Chromium's component
   updater (`redirector.gvt1.com`) are refused by the sandbox's deny-by-default
@@ -103,21 +106,20 @@ on the release page.
 
 The window opens on a Windows 11 host with `sbx` v0.55.0 and `--display`, after
 the feature flag above is set. The descriptor passes
-`sbx kit validate ./kits/podman-desktop`, and builds with the kit frontend for
-`linux/amd64` and `linux/arm64`. Not checked on macOS or Linux hosts, and these
-are still unverified:
+`sbx kit validate ./kits/podman-desktop`. Built from this directory for
+`linux/amd64`, a new sandbox starts Podman Desktop with nothing to install, the
+Podman API socket answers, and a container on the bridge network runs. Not
+checked on macOS or Linux hosts, and these are still unverified:
 
 - Pulling the published image and loading it with `--kit ghcr.io/...`, and
   loading the kit from a `git+https` reference.
+- The `linux/arm64` image running (it builds, but has not been started).
 - Podman Desktop detecting the engine through the socket alone, without a
   systemd user session.
-- The Electron library list on Debian trixie, and the tarball layout (the
-  install step looks for the `podman-desktop` binary rather than assuming a
-  path).
+- Composing the overlay onto a base other than the Podman kit.
 - `display@1` being honored by your `sbx` build; if not, pass `--display`.
 - Rootless containers started from the window getting `/dev/net/tun` (the
   launcher sources the Podman kit's `/etc/podman-tun.sh`).
-- `podman` in a shell and the service using the same runtime directory.
 
 ## Troubleshooting
 

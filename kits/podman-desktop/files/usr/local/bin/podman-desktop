@@ -1,0 +1,57 @@
+#!/bin/sh
+# Opens Podman Desktop on the host display, connected to this sandbox's
+# rootless Podman. Run it again (`podman-desktop &`) to reopen the window.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+# The display socket granted by --display is /run/display/wayland-0.
+# $XDG_RUNTIME_DIR/wayland-0 is tried only after it, because the sandbox's
+# clipboard-bridge also listens there, and it serves the clipboard protocol
+# only: a window cannot be drawn on it.
+WL_SOCK=
+for c in /run/display/wayland-0 "$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-wayland-0}" "${WAYLAND_DISPLAY:-}"; do
+  if [ -n "$c" ] && [ -S "$c" ]; then
+    WL_SOCK=$c
+    break
+  fi
+done
+if [ -z "$WL_SOCK" ]; then
+  echo "podman-desktop: no Wayland display socket found" >&2
+  echo "(looked in $XDG_RUNTIME_DIR and /run/display)." >&2
+  echo "This sandbox was probably not created with --display." >&2
+  echo "" >&2
+  echo "To fix, enable the experimental display feature and recreate:" >&2
+  echo "  sbx settings set platform.allowExperimentalFeatures true" >&2
+  echo "  sbx settings set feature.sandbox-display true" >&2
+  echo "  sbx run <podman-kit> --kit <this-kit> --display <workspace>" >&2
+  exit 1
+fi
+export WAYLAND_DISPLAY="$WL_SOCK"
+
+# Podman Desktop finds the engine at $XDG_RUNTIME_DIR/podman/podman.sock.
+# There is no systemd here to socket-activate it, so serve it from this
+# script. The directory is created by the kit's startup hook.
+if [ ! -w "$XDG_RUNTIME_DIR" ]; then
+  echo "podman-desktop: $XDG_RUNTIME_DIR is missing or not writable" >&2
+  exit 1
+fi
+
+# /dev/net/tun for rootless networking, as the Podman kit does for shells.
+[ -r /etc/podman-tun.sh ] && . /etc/podman-tun.sh
+
+SOCK="$XDG_RUNTIME_DIR/podman/podman.sock"
+if [ ! -S "$SOCK" ]; then
+  mkdir -p "$XDG_RUNTIME_DIR/podman"
+  podman system service --time=0 "unix://$SOCK" >/dev/null 2>&1 &
+  i=0
+  while [ ! -S "$SOCK" ] && [ "$i" -lt 50 ]; do
+    sleep 0.2
+    i=$((i + 1))
+  done
+fi
+
+exec dbus-run-session /opt/podman-desktop/podman-desktop \
+  --ozone-platform=wayland \
+  --disable-gpu \
+  --disable-gpu-compositing \
+  --no-sandbox \
+  --disable-dev-shm-usage

@@ -21,25 +21,17 @@ capabilities:
   - type: com.docker.sandbox/display@1
     optional: true
 
-  # Install: the apt libraries and the release tarball. Runtime: only
-  # Podman Desktop's extension catalog. Its update check (api.github.com),
-  # telemetry (api.segment.io), website (podman-desktop.io) and Chromium's
-  # component updater (redirector.gvt1.com) are refused by design.
+  # Runtime only: Podman Desktop's extension catalog. The install happens at
+  # image build (podman-desktop.dockerfile), which no network-policy phase
+  # governs, so there is no install allow list. Its update check
+  # (api.github.com), telemetry (api.segment.io), website (podman-desktop.io)
+  # and Chromium's component updater (redirector.gvt1.com) are refused by
+  # design.
   - type: com.docker.sandbox/network-policy@1
     config:
       runtime:
         allow:
           - registry.podman-desktop.io:443
-      install:
-        allow:
-          # Apt sources on the shell template (Debian trixie / DHI), both
-          # plain http.
-          - deb.debian.org:80
-          - dhi.io:80
-          # The release tarball. GitHub redirects the download to
-          # release-assets.githubusercontent.com.
-          - github.com:443
-          - release-assets.githubusercontent.com:443
 
   - type: com.docker.sandbox/agent-context@1
     optional: true
@@ -64,124 +56,11 @@ capabilities:
     optional: true
     config: *agent-context
 
+  # Podman Desktop, its libraries and the launcher ship in the image
+  # (podman-desktop.dockerfile), so there is no install hook. Only what has to
+  # happen at every boot is declared here.
   - type: com.docker.sandbox/lifecycle@1
     config:
-      install:
-        - command:
-            - bash
-            - -lc
-            - |
-                set -euo pipefail
-
-                # Bump the version and both checksums together. The checksums
-                # are the sha256 digests GitHub shows for each release asset.
-                PD_VERSION=1.31.0
-                case "$(dpkg --print-architecture)" in
-                  amd64)
-                    PD_ARCH=x64
-                    PD_SHA256=9805871c4a5e4124b1bc0a7a7e411c2814214751a9dc7054d908add9ed405aa8
-                    ;;
-                  arm64)
-                    PD_ARCH=arm64
-                    PD_SHA256=6eaecf04899a858ca81e769298e7c928080335bff5834bfef07dd7f553035d5f
-                    ;;
-                  *)
-                    echo "podman-desktop: unsupported architecture" >&2
-                    exit 1
-                    ;;
-                esac
-
-                # Podman Desktop is an Electron app: it needs GTK, NSS and
-                # friends on the base, plus a session bus. It also runs
-                # containers on Podman's bridge network, which netavark sets up
-                # with nft; without it `podman run` fails with "unable to
-                # execute nft". Keep apt lists on disk; /dev/shm is too small
-                # for the package indexes.
-                APT_OPTS="-o DPkg::Lock::Timeout=600"
-                apt-get $APT_OPTS update
-                apt-get $APT_OPTS install -yy --no-install-recommends \
-                    ca-certificates curl dbus-x11 fonts-dejavu-core nftables xdg-utils \
-                    libasound2t64 libatk-bridge2.0-0t64 libcups2t64 libgbm1 \
-                    libgtk-3-0t64 libnspr4 libnss3 libxkbcommon0 libxss1 libxtst6
-
-                tmp=$(mktemp -d)
-                curl -fsSL -o "$tmp/podman-desktop.tar.gz" \
-                    "https://github.com/podman-desktop/podman-desktop/releases/download/v${PD_VERSION}/podman-desktop-${PD_VERSION}-${PD_ARCH}.tar.gz"
-                echo "${PD_SHA256}  $tmp/podman-desktop.tar.gz" | sha256sum -c -
-
-                mkdir "$tmp/unpacked"
-                tar -xzf "$tmp/podman-desktop.tar.gz" -C "$tmp/unpacked"
-                bin=$(find "$tmp/unpacked" -maxdepth 2 -type f -name podman-desktop | head -n 1)
-                if [ -z "$bin" ]; then
-                  echo "podman-desktop: binary not found in the release tarball" >&2
-                  exit 1
-                fi
-                rm -rf /opt/podman-desktop
-                mv "$(dirname "$bin")" /opt/podman-desktop
-                rm -rf "$tmp"
-
-                apt-get clean
-          user: "0"
-          description: Install Podman Desktop and its Electron libraries.
-      files:
-        - path: /home/agent/.local/bin/podman-desktop
-          mode: "0755"
-          content: |
-            #!/bin/sh
-            export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-
-            # The display socket granted by --display is /run/display/wayland-0.
-            # $XDG_RUNTIME_DIR/wayland-0 is tried only after it, because the
-            # sandbox's clipboard-bridge also listens there, and it serves the
-            # clipboard protocol only: a window cannot be drawn on it.
-            WL_SOCK=
-            for c in /run/display/wayland-0 "$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-wayland-0}" "${WAYLAND_DISPLAY:-}"; do
-              if [ -n "$c" ] && [ -S "$c" ]; then
-                WL_SOCK=$c
-                break
-              fi
-            done
-            if [ -z "$WL_SOCK" ]; then
-              echo "podman-desktop: no Wayland display socket found" >&2
-              echo "(looked in $XDG_RUNTIME_DIR and /run/display)." >&2
-              echo "This sandbox was probably not created with --display." >&2
-              echo "" >&2
-              echo "To fix, enable the experimental display feature and recreate:" >&2
-              echo "  sbx settings set platform.allowExperimentalFeatures true" >&2
-              echo "  sbx settings set feature.sandbox-display true" >&2
-              echo "  sbx run <podman-kit> --kit <this-kit> --display <workspace>" >&2
-              exit 1
-            fi
-            export WAYLAND_DISPLAY="$WL_SOCK"
-
-            # Podman Desktop finds the engine at $XDG_RUNTIME_DIR/podman/podman.sock.
-            # There is no systemd here to socket-activate it, so serve it from
-            # this script. The directory is created by the startup hook below.
-            if [ ! -w "$XDG_RUNTIME_DIR" ]; then
-              echo "podman-desktop: $XDG_RUNTIME_DIR is missing or not writable" >&2
-              exit 1
-            fi
-
-            # /dev/net/tun for rootless networking, as the Podman kit does for shells.
-            [ -r /etc/podman-tun.sh ] && . /etc/podman-tun.sh
-
-            SOCK="$XDG_RUNTIME_DIR/podman/podman.sock"
-            if [ ! -S "$SOCK" ]; then
-              mkdir -p "$XDG_RUNTIME_DIR/podman"
-              podman system service --time=0 "unix://$SOCK" >/dev/null 2>&1 &
-              i=0
-              while [ ! -S "$SOCK" ] && [ "$i" -lt 50 ]; do
-                sleep 0.2
-                i=$((i + 1))
-              done
-            fi
-
-            exec dbus-run-session /opt/podman-desktop/podman-desktop \
-              --ozone-platform=wayland \
-              --disable-gpu \
-              --disable-gpu-compositing \
-              --no-sandbox \
-              --disable-dev-shm-usage
       startup:
         # /run is recreated at every boot; give the agent user a runtime dir.
         - command:
@@ -197,6 +76,6 @@ capabilities:
           user: "0"
           description: Create the agent's XDG runtime directory.
         - command:
-            - /home/agent/.local/bin/podman-desktop
+            - /usr/local/bin/podman-desktop
           background: true
           description: Start the Podman API socket and open Podman Desktop.

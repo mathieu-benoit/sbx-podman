@@ -1,0 +1,4 @@
+# Scripts and recipes that run on Linux must keep LF endings, whatever the
+# checkout's autocrlf setting is.
+kits/podman-desktop/files/** text eol=lf
+*.dockerfile text eol=lf
